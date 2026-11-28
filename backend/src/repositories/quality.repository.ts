@@ -1,6 +1,5 @@
 import { prisma } from '../utils/prisma';
 import { Prisma } from '@prisma/client';
-import { sendWhatsAppAlert } from '../services/whatsapp.service';
 
 export class QualityRepository {
   async getAll() {
@@ -35,7 +34,7 @@ export class QualityRepository {
       if (!machine) throw new Error(`Machine ${data.machineId} not found`);
 
       const existing = await tx.qualityInspection.findMany({ select: { id: true } });
-        const maxNum = existing.reduce((max: number, q: { id: string }) => {
+      const maxNum = existing.reduce((max, q) => {
         const match = q.id.match(/\d+/);
         return match ? Math.max(max, parseInt(match[0], 10)) : max;
       }, 404);
@@ -72,11 +71,11 @@ export class QualityRepository {
         },
       });
 
-            // Automatically generate prioritized alert if defects are detected
+      // Automatically generate prioritized alert if defects are detected
       if (data.defectUnits > 0) {
         const alertCount = await tx.alert.count();
         const alId = `AL-${100 + alertCount + 1}`;
-        const newAlert = await tx.alert.create({
+        await tx.alert.create({
           data: {
             id: alId,
             priority: data.defectUnits > 2 ? 'critical' : 'high',
@@ -90,9 +89,6 @@ export class QualityRepository {
             targetId: machine.id,
           },
         });
-
-        // Send to WhatsApp in the background so saving isn't slowed down
-                void sendWhatsAppAlert(newAlert);
       }
 
       return newQI;
